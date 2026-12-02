@@ -37,7 +37,7 @@ def parse_recipe(path):
         body = sections[i + 1].strip()
         blocks = {}
         commands = re.findall(
-            r"^```(precheck|exec|verify|rollback)[ \t]*\n(.*?)^```[ \t]*",
+            r"^```(precheck|exec(?::interactive)?|verify|rollback)[ \t]*\n(.*?)^```[ \t]*",
             body,
             re.MULTILINE | re.DOTALL,
         )
@@ -47,16 +47,25 @@ def parse_recipe(path):
                 raise ValueError(f"Duplicate command kind: {kind}")
 
             blocks[kind] = value.strip()
-        if not blocks.get("exec"):
+
+        interactive = "exec:interactive" in blocks
+
+        if interactive and "exec" in blocks:
+            raise ValueError(f"Duplicate exec: {name}")
+
+        command = blocks.get("exec:interactive", blocks.get("exec"))
+
+        if not command:
             raise ValueError(f"Missing exec:{name}")
 
         recipe.steps.append(
             Step(
                 name=name,
-                command=blocks["exec"],
+                command=command,
                 precheck=blocks.get("precheck", ""),
                 verify=blocks.get("verify", ""),
                 rollback=blocks.get("rollback", ""),
+                interactive=interactive,
             )
         )
 

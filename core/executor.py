@@ -12,7 +12,7 @@ def validate_host(host):
         raise ValueError("Invalid SSH host")
 
 
-def build_ssh_command(host, args, workspace=None):
+def build_ssh_command(host, args, workspace=None, interactive=False):
     validate_host(host)
 
     command = shlex.join(args)
@@ -21,7 +21,7 @@ def build_ssh_command(host, args, workspace=None):
 
     return [
         "ssh",
-        "-T",
+        "-tt" if interactive else "-T",
         "-o",
         "BatchMode=yes",
         "-o",
@@ -32,7 +32,7 @@ def build_ssh_command(host, args, workspace=None):
     ]
 
 
-def execute(command, timeout=30, host=None, workspace=None):
+def execute(command, timeout=30, host=None, workspace=None, interactive=False):
     try:
 
         args = shlex.split(command)
@@ -41,15 +41,16 @@ def execute(command, timeout=30, host=None, workspace=None):
             raise ValueError("Command cannot be empty")
 
         if host:
-            args = build_ssh_command(host, args, workspace)
+            args = build_ssh_command(host, args, workspace, interactive)
 
         result = subprocess.run(
             args,
             shell=False,
-            capture_output=True,
+            stdin=None if interactive else subprocess.DEVNULL,
+            capture_output=not interactive,
             text=True,
             errors="replace",
-            timeout=timeout,
+            timeout=None if interactive else timeout,
             cwd=rootpath(),
         )
 

@@ -21,7 +21,8 @@ def preview(recipe, host=None):
         if step.precheck:
             print(f"   Precheck: {step.precheck}")
 
-        print(f"   Execute: {step.command}")
+        label = "Execuite (interactive)" if step.interactive else "Execute"
+        print(f"   {label}: {step.command}")
 
         if step.verify:
             print(f"   Verify: {step.verify}")
@@ -42,7 +43,13 @@ def run(recipe, timeout, host=None, workspace=None):
                 return fail(executed, timeout, host, workspace)
 
         executed.append(step)
-        result = execute(step.command, timeout, host, workspace)
+
+        if step.interactive:
+            print(f"  → {step.name} [Interactive]", flush=True)
+
+        result = execute(
+            step.command, timeout, host, workspace, interactive=step.interactive
+        )
 
         if not report(step, "Execute", result):
             return fail(executed, timeout, host, workspace)
