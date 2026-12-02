@@ -3,12 +3,12 @@
 
 ## Step: Check Sudo Authentication
 
-```exec:interactive
+```exec
 sudo -k
 ```
 
 ## Step: Request Root Access
 
-```exec:interactive
+```exec
 sudo whoami
 ```

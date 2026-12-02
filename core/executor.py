@@ -1,10 +1,24 @@
+from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 
 from .paths import rootpath
 
 from .models import Result
+
+
+def requires_interactive(args):
+    if not args:
+        return False
+
+    command = Path(args[0]).name
+
+    if command == "sudo":
+        return not any(arg in ("-n", "--non-interactive") for arg in args[1:])
+
+    return command in ("su", "passwd", "visudo")
 
 
 def validate_host(host):
@@ -32,13 +46,18 @@ def build_ssh_command(host, args, workspace=None, interactive=False):
     ]
 
 
-def execute(command, timeout=30, host=None, workspace=None, interactive=False):
+def execute(command, timeout=30, host=None, workspace=None):
     try:
 
         args = shlex.split(command)
 
         if not args:
-            raise ValueError("Command cannot be empty")
+            raise ValueError("Empty command")
+
+        interactive = requires_interactive(args)
+
+        if interactive and not sys.stdin.isatty():
+            raise ValueError("Interactive terminal required")
 
         if host:
             args = build_ssh_command(host, args, workspace, interactive)
@@ -55,7 +74,9 @@ def execute(command, timeout=30, host=None, workspace=None, interactive=False):
         )
 
         output = "\n".join(
-            part.strip() for part in (result.stdout, result.stderr) if part.strip()
+            part.strip()
+            for part in (result.stdout, result.stderr)
+            if part and part.strip()
         )
 
         return Result(result.returncode, output)

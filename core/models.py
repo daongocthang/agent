@@ -8,7 +8,6 @@ class Step:
     precheck: str = ""
     verify: str = ""
     rollback: str = ""
-    interactive: bool = False
 
 
 @dataclass
