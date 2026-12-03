@@ -18,7 +18,20 @@ def requires_interactive(args):
     if command == "sudo":
         return not any(arg in ("-n", "--non-interactive") for arg in args[1:])
 
-    return command in ("su", "passwd", "visudo")
+    if command in ("su", "passwd", "visudo"):
+        return True
+
+    if command in ("bash", "sh") and len(args) > 1:
+        path = Path(args[1])
+
+        if not path.is_absolute():
+            path = rootpath() / path
+
+        if path.is_file():
+            with path.open(encoding="utf-8") as f:
+                return any(l.strip() == "# agent:interactive" for l in f)
+
+    return False
 
 
 def validate_host(host):

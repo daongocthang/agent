@@ -14,7 +14,7 @@ def parse_recipe(path):
     )
 
     if not title:
-        raise ValueError("Missing doctor title")
+        raise ValueError("Missing recipe title")
 
     recipe = Recipe(name=title.group(1).strip())
 

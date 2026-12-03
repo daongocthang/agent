@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 import subprocess
 
+from .scanner import scan
+
 from .transfer import cleanup, create_workspace, detect_files, upload
 
 from .executor import execute
@@ -113,6 +115,9 @@ def main():
     )
 
     args = parser.parse_args()
+    if args.name == "scan":
+        return scan()
+
     if args.name == "guide":
         from .guide import show_guide
 
@@ -175,6 +180,7 @@ def main():
                 cleanup(args.host, workspace)
                 print("\n✔ Workspace cleaned up")
             except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as er:
+                cleanup_ok = False
                 print(f"\n✘ Cleanup failed: {er}")
                 print(f"Manual cleanup required: {workspace}")
 

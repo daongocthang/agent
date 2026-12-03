@@ -1,4 +1,6 @@
 #!/bin/bash
+# agent:interactive
+
 set -euo pipefail
 
 USERNAME="$(id -un)"
