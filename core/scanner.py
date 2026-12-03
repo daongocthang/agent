@@ -1,10 +1,13 @@
+from concurrent.futures import ThreadPoolExecutor
+import ipaddress
 import shutil
+import socket
 import subprocess
 import xml.etree.ElementTree as ET
 
 
 def check_requirements():
-    requirements = {"nmap": "nmap", "ssh": "openssh-client", "ip": "iproute2"}
+    requirements = {"ssh": "openssh-client"}
 
     missing = []
     for cmd, pkg in requirements.items():
@@ -20,80 +23,68 @@ def check_requirements():
     return True
 
 
+def get_local_ip():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.connect(("8.8.8.8", 80))
+        return sock.getsockname()[0]
+
+
 def get_subnets():
-    output = subprocess.check_output(
-        ["ip", "-4", "route", "show", "scope", "link"], text=True
-    )
-
-    return list(
-        dict.fromkeys(l.split()[0] for l in output.splitlines() if "/" in l.split()[0])
-    )
+    return ipaddress.ip_network(f"{get_local_ip()}/24", strict=False)
 
 
-def scan():
+def check_host(ip):
+    ip = str(ip)
+
+    try:
+        with socket.create_connection((ip, 22), timeout=0.5) as sock:
+            sock.settimeout(1)
+            banner = sock.recv(256)
+
+            if not banner.startswith(b"SSH-"):
+                return None
+    except OSError:
+        return None
+    try:
+        hostname = socket.gethostbyaddr(ip)[0]
+    except OSError:
+        hostname = "unknown"
+
+    return hostname, ip
+
+
+def scan(subnet=None):
     if not check_requirements():
         return 1
 
     try:
-        subnets = get_subnets()
-
-        if not subnets:
-            print("⊘ No local network found")
+        network = (
+            ipaddress.ip_network(subnet, strict=False) if subnet else get_subnets()
+        )
+        if network.version != 4 or network.num_addresses > 1024:
+            print("✘ Unsupported network")
             return 1
 
-        print(f"Scanning: {', '.join(subnets)}")
+    except (OSError, ValueError) as e:
+        print("✘ Cannot determine local network")
+        return 1
 
-        output = subprocess.check_output(
-            [
-                "nmap",
-                "-sT",
-                "-Pn",
-                "-sV",
-                "--version-light",
-                "-p",
-                "22",
-                "--open",
-                "-oX",
-                "-",
-                *subnets,
-            ],
-            text=True,
-        )
-        root = ET.fromstring(output)
+    print(f"Scanning: {network}\n")
 
-        print(f"{'HOST':<24} {'IPv4':<16} SSH")
-        print("-" * 52)
+    print(f"{'HOST':<24} {'IPv4':<16} SSH")
+    print("-" * 50)
 
-        count = 0
-        for host in root.findall("host"):
-            port = host.find("ports/port")
-            if port is None:
+    count = 0
+    with ThreadPoolExecutor(max_workers=32) as pool:
+        for result in pool.map(check_host, network.hosts()):
+            if result is None:
                 continue
 
-            service = port.find("service")
-            if service is None or service.get("name") != "ssh":
-                continue
-
-            address = host.find("address[@addrtype='ipv4']")
-            if address is None:
-                continue
-
-            hostname = host.find("hostnames/hostname")
-
-            ip = address.get("addr")
-            name = hostname.get("name") if hostname is not None else "unknown"
-
-            print(f"{name:<24} {ip:<16} ✔ Open")
+            hostname, ip = result
+            print(f"{hostname:<24} {ip:<16} ✔ Open")
             count += 1
 
-        print("-" * 52)
-        print(f"Found: {count}")
+    print("-" * 50)
+    print(f"Found: {count}")
 
-        return 0
-
-    except FileNotFoundError as e:
-        print(f"✘ Missing command: {e.filename}")
-        return 1
-    except (subprocess.CalledProcessError, ET.ParseError) as e:
-        print("✘ Scan failed")
-        return 1
+    return 0
