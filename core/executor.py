@@ -26,10 +26,11 @@ def requires_interactive(args):
 
         if not path.is_absolute():
             path = rootpath() / path
-
+                
         if path.is_file():
+            pattern = re.compile(r"^# agent:\s*interactive$")
             with path.open(encoding="utf-8") as f:
-                return any(l.strip() == "# agent:interactive" for l in f)
+                return any(pattern.match(l.rstrip("\r\n")) for l in f)
 
     return False
 

@@ -3,7 +3,8 @@ import ipaddress
 import shutil
 import socket
 import subprocess
-import xml.etree.ElementTree as ET
+
+from .reporter import report_scan
 
 
 def check_requirements():
@@ -53,8 +54,8 @@ def check_host(ip):
     return hostname, ip
 
 
-def scan(subnet=None):
-    if not check_requirements():
+def scan(subnet=None, users: list[str] | None = None):
+    if users and not check_requirements():
         return 1
 
     try:
@@ -69,22 +70,64 @@ def scan(subnet=None):
         print("✘ Cannot determine local network")
         return 1
 
-    print(f"Scanning: {network}\n")
+    print(f"\nScanning: {network}\n")
 
-    print(f"{'HOST':<24} {'IPv4':<16} SSH")
-    print("-" * 50)
+    results = []
 
-    count = 0
     with ThreadPoolExecutor(max_workers=32) as pool:
         for result in pool.map(check_host, network.hosts()):
             if result is None:
                 continue
 
             hostname, ip = result
-            print(f"{hostname:<24} {ip:<16} ✔ Open")
-            count += 1
+            if not users:
+                results.append((ip, "available"))
+                continue
 
-    print("-" * 50)
-    print(f"Found: {count}")
+            for user in users:
+                host = f"{user}@{ip}"
+                status = check_auth(host)
+                results.append((host, status))
 
+    report_scan(results)
     return 0
+
+
+def check_auth(host: str) -> bool:
+    try:
+        result = subprocess.run(
+            [
+                "ssh",
+                "-T",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "PreferredAuthentications=publickey",
+                "-o",
+                "StrictHostKeyChecking=yes",
+                "-o",
+                "ConnectTimeout=3",
+                "--",
+                host,
+                "true",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=5,
+        )
+
+        if result.returncode == 0:
+            return "authorized"
+
+        error = result.stderr.lower()
+
+        if "permission denied" in error:
+            return "denied"
+
+        if "host key verification failed" in error:
+            return "unknown"
+
+        return "error"
+    except (OSError, subprocess.TimeoutExpired):
+        return "error"

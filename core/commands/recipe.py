@@ -7,7 +7,7 @@ from ..transfer import cleanup, create_workspace, detect_files, upload
 
 from ..executor import execute
 from ..registry import Registry
-from ..reporter import report
+from ..reporter import report_recipe
 from ..paths import rootpath
 
 
@@ -38,19 +38,19 @@ def run(recipe, timeout, host=None, workspace=None):
 
         if step.precheck:
             result = execute(step.precheck, timeout, host, workspace)
-            if not report(step, "Precheck", result):
+            if not report_recipe(step, "Precheck", result):
                 return fail(executed, timeout, host, workspace)
 
         executed.append(step)
 
         result = execute(step.command, timeout, host, workspace)
 
-        if not report(step, "Execute", result):
+        if not report_recipe(step, "Execute", result):
             return fail(executed, timeout, host, workspace)
 
         if step.verify:
             result = execute(step.verify, timeout, host, workspace)
-            if not report(step, "Verify", result):
+            if not report_recipe(step, "Verify", result):
                 return fail(executed, timeout, host, workspace)
 
     return True
@@ -84,7 +84,7 @@ def rollback(steps, timeout, host, workspace):
 
         result = execute(step.rollback, timeout, host, workspace)
 
-        if not report(step, "Rollback", result):
+        if not report_recipe(step, "Rollback", result):
             complete = False
 
     return complete
