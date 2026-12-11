@@ -1,3 +1,6 @@
+from collections import Counter
+
+
 def report_recipe(step, stage, result):
     icon = "✔" if result.success else "✘"
 
@@ -10,7 +13,7 @@ def report_recipe(step, stage, result):
     return result.success
 
 
-def report_scan(results: list[tuple[str, str]]):
+def report_scan(results: dict[str, str]):
     styles = {
         "available": ("\033[96m", "✔", "Available"),
         "authorized": ("\033[92m", "✔", "Authorized"),
@@ -20,13 +23,13 @@ def report_scan(results: list[tuple[str, str]]):
     }
 
     reset = "\033[0m"
-    width = max((len(host) for host, _ in results), default=20)
-    separator = "-" * (width + 24)
+    width = max(map(len, results), default=20)
+    separator = "-" * (width + 16)
 
     print("\nSSH Scan Report")
     print(separator)
 
-    for host, status in results:
+    for host, status in results.items():
         color, icon, label = styles[status]
 
         print(f"{color}{icon}{reset} " f"{host:<{width}}  " f"{color}{label}{reset}")
@@ -37,12 +40,11 @@ def report_scan(results: list[tuple[str, str]]):
         print("No SSH servers found")
         return
 
+    counts = Counter(results.values())
     summary = [f"Found: {len(results)}"]
 
     for status, (_, _, label) in styles.items():
-        count = sum(s == status for _, s in results)
-
-        if count:
-            summary.append(f"{label}: {count}")
+        if counts[status]:
+            summary.append(f"{label}: {counts[status]}")
 
     print(" | ".join(summary))

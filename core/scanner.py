@@ -72,22 +72,22 @@ def scan(subnet=None, users: list[str] | None = None):
 
     print(f"\nScanning: {network}\n")
 
-    results = []
+    results: dict[str, str] = {}
 
     with ThreadPoolExecutor(max_workers=32) as pool:
         for result in pool.map(check_host, network.hosts()):
             if result is None:
                 continue
 
-            hostname, ip = result
+            _, ip = result
             if not users:
-                results.append((ip, "available"))
+                results[ip] = "available"
                 continue
 
             for user in users:
                 host = f"{user}@{ip}"
-                status = check_auth(host)
-                results.append((host, status))
+                if host not in results:
+                    results[host] = check_auth(host)
 
     report_scan(results)
     return 0
